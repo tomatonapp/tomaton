@@ -9,7 +9,7 @@ npm install github:tomatonapp/tomaton
 
 **The format's spec** is the JSON Schema files of [`spec/`](spec/): `tomaton.schema.json` for a tomaton, `agent.schema.json` for an agent, and `type.schema.json` for a type either declares. They are written from the definitions of `src/definitions/`; what a JSON Schema cannot say is in words under `x-tomaton`, and the validator enforces it. "A tomaton in short" below is the format in a page.
 
-Changes from outside are not taken. A security problem is reported as [`SECURITY.md`](SECURITY.md) says.
+Changes from outside are not taken. A security problem is reported as [`SECURITY.md`](https://github.com/tomatonapp/tomaton/blob/main/SECURITY.md) says.
 
 `@tomatonapp/tomaton` holds the tomaton format, the validator for it, the engine that runs a tomaton in it, a format for agents with what reads and runs one, and the classes that hold a session in memory together with who each actor is. It is the only format: apps, `@tomatonapp/tomaton-app` and `@tomatonapp/session-service` use it.
 
@@ -52,6 +52,7 @@ A tomaton is its one action, an init function, and a main function holding its d
 - **`activeActors` is all that decides whether an action is applied: an action has no guard of its own.** Whatever an active actor sends is applied, as long as it fits `actionSchema`. Actors are taken to know the rules; the tomaton judges what was sent itself, in its `assigns` and guards, and decides what an action that is not allowed costs.
 - `activeActors` reads `context` and `actors` only, so who a tomaton is waiting for is known before anyone sends anything.
 - A tomaton whose action takes several forms says which in a field of the action, since there is one action.
+- **Where several actors are active, each sends one action for the scene, and the actions are applied one at a time**, in an order shuffled from a seed of the session's, never the order they were sent in. Each is applied as any action is: the `wait` state's `assigns` and `next` run on it, and the next action meets the context that one left. An action whose sender is no longer active by then is dropped. So who sent first never matters, and no two actions are applied at once: a tomaton in which everyone chooses together keeps each choice in its context, and acts on them all once the last has come.
 
 **Data**
 - A type has exactly one shape: no map, no null, no union, and every field of a struct is required.
@@ -68,7 +69,7 @@ A tomaton is its one action, an init function, and a main function holding its d
 
 ## An agent in short
 
-An agent is an actor of one tomaton, written as data like the tomaton. The format is in `src/definitions/agent.ts`, and `src/agent/` reads an agent and chooses its action; its `index.ts` lists the files in reading order.
+An agent is an actor of one tomaton, written as data like the tomaton. The format is in [`src/definitions/agent.ts`](https://github.com/tomatonapp/tomaton/blob/main/src/definitions/agent.ts), and `src/agent/` reads an agent and chooses its action; its `index.ts` lists the files in reading order.
 
 - It is asked one thing: the tomaton waits and you are active, so what do you send?
 - It is given what a person in its place chooses from and nothing more: `info`, `initialAction` (the tomaton's), `actorIndex` and `actors`.
@@ -105,7 +106,7 @@ Not decided yet, and listed in the agent spec: watching the session when it is n
 ## Building and installing
 
 - **The package is built to JavaScript and type declarations**, in `dist/`, which git ignores: `npm run build` (`tsc -p tsconfig.build.json`, which rewrites the `.ts` of each relative import to `.js`). `prepare` runs it, so npm builds the package when it installs it from git, and a clone is built by `npm install`. Node runs no `.ts` file inside `node_modules`, so an installed package runs what was built.
-- What is built is `src/` without its tests, but for `test/pick_up.ts`, the entry `test`, and the helpers it gives. An installed package holds `dist/` and `spec/` (`files`).
+- What is built is `src/` without its tests, but for `test/pick_up.ts`, the entry `test`, and the helpers it gives. An installed package holds `dist/`, `spec/` and the guides: this README, `docs/`, `CONVENTIONS.md` and the READMEs of `src/` (`files`). So every relative link of a guide leads to a file that is there in `node_modules` too, which `test/markdown_links.test.ts` holds; a file an installed package does not hold, a source file or the security policy, is linked by its address on GitHub.
 - **Each entry of `exports` names the built files, and the sources under the condition `tomatonapp-sources`.** A copy installed into `node_modules` is never resolved with it. A linked copy (a workspace, or `npm link`) is, so it runs from its sources with no build between an edit and its effect: whatever resolves the package there is told the condition ([`docs/architecture.md`](docs/architecture.md) says how, tool by tool). A tool that is not told it reads `dist/`, which is out of date or missing.
 - **Its programs** (`bin`) are `tomaton-validate <file.json>...`, which checks a tomaton's JSON, and `tomaton-spec`, which writes the package's `spec/`; a usage line names the program. Installed, they run the built `cli/`, as `npm run tomaton:validate` does in a clone of [the devkit](https://github.com/tomatonapp/devkit/blob/main/README.md), where an app is made; in a clone of this package, `npm run validate` and `npm run spec` run their sources.
 

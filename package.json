@@ -24,7 +24,10 @@
   },
   "files": [
     "dist",
-    "spec"
+    "spec",
+    "docs",
+    "CONVENTIONS.md",
+    "src/**/README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
