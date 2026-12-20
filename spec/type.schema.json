@@ -1,0 +1,196 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "type.schema.json",
+	"title": "Tomaton data type",
+	"description": "How a data type is declared in a tomaton: the form every schema in a tomaton takes (`contextSchema`, `viewSchema`, `infoSchema`, `actionSchema`, and each entry of `$defs`). It is a small subset of JSON Schema, chosen so that every accepted type has exactly one CEL type. Any keyword not listed for a form is refused, except `description`. There is no null, no union and no map: an object is always a struct. This schema checks one declaration at a time and cannot follow a `$ref`, so some rules are left to the validator: a `$ref` must name an entry of the tomaton's `$defs`; a type must not contain itself, directly, through a list, or through other types; every field of a struct must be listed in its `required`; types nest at most 16 levels deep; a string needs `maxLength` or `enum`; and `minimum` must not be greater than `maximum`.",
+	"anyOf": [
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"string"
+					]
+				},
+				"maxLength": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 1024
+				},
+				"enum": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"minItems": 1,
+					"uniqueItems": true
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type"
+			],
+			"additionalProperties": false,
+			"description": "A string. Give `maxLength`, or `enum` (then `maxLength` is optional). CEL type: string."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"integer"
+					]
+				},
+				"minimum": {
+					"type": "integer",
+					"minimum": -9007199254740991,
+					"maximum": 9007199254740991
+				},
+				"maximum": {
+					"type": "integer",
+					"minimum": -9007199254740991,
+					"maximum": 9007199254740991
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type"
+			],
+			"additionalProperties": false,
+			"description": "A whole number. `minimum` and `maximum` are optional. CEL type: int."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"number"
+					]
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type"
+			],
+			"additionalProperties": false,
+			"description": "A number that may have a fraction. CEL type: double."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"boolean"
+					]
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type"
+			],
+			"additionalProperties": false,
+			"description": "True or false. CEL type: bool."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"array"
+					]
+				},
+				"items": {
+					"$ref": "#"
+				},
+				"maxItems": {
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 1000
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type",
+				"items",
+				"maxItems"
+			],
+			"additionalProperties": false,
+			"description": "A list, all items of one type. CEL type: list<T>."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"type": {
+					"type": "string",
+					"enum": [
+						"object"
+					]
+				},
+				"properties": {
+					"type": "object",
+					"patternProperties": {
+						"^[A-Za-z_][A-Za-z0-9_]*$": {
+							"$ref": "#"
+						}
+					},
+					"additionalProperties": false
+				},
+				"required": {
+					"type": "array",
+					"items": {
+						"type": "string"
+					},
+					"uniqueItems": true
+				},
+				"additionalProperties": {
+					"type": "boolean",
+					"enum": [
+						false
+					]
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"type",
+				"properties",
+				"additionalProperties"
+			],
+			"additionalProperties": false,
+			"description": "A struct: a fixed set of named fields. `required` lists every one of them, so no field is ever absent. CEL type: a struct named after its `$defs` entry, or after where it is declared."
+		},
+		{
+			"type": "object",
+			"properties": {
+				"$ref": {
+					"type": "string",
+					"pattern": "^#/\\$defs/[A-Za-z_][A-Za-z0-9_]*$"
+				},
+				"description": {
+					"type": "string"
+				}
+			},
+			"required": [
+				"$ref"
+			],
+			"additionalProperties": false,
+			"description": "A reference to a type in the tomaton's `$defs`. The validator checks that the entry exists and that following references never leads back to the type being declared."
+		}
+	]
+}

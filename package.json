@@ -1,0 +1,49 @@
+{
+  "name": "@tomatonapp/tomaton",
+  "version": "0.0.0",
+  "description": "The tomaton format, its validator, the engine that runs a tomaton, agents, and a session in memory.",
+  "license": "MIT",
+  "repository": "github:tomatonapp/tomaton",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "tomatonapp-sources": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./test": {
+      "tomatonapp-sources": "./src/test/pick_up.ts",
+      "types": "./dist/test/pick_up.d.ts",
+      "default": "./dist/test/pick_up.js"
+    }
+  },
+  "bin": {
+    "tomaton-validate": "./dist/cli/validate.js",
+    "tomaton-spec": "./dist/cli/write_spec.js"
+  },
+  "files": [
+    "dist",
+    "spec"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "test": "vitest",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint",
+    "validate": "node src/cli/validate.ts",
+    "spec": "node src/cli/write_spec.ts"
+  },
+  "dependencies": {
+    "@marcbachmann/cel-js": "^8.0.0",
+    "effect": "^4.1.4"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@types/node": "^26.6.6",
+    "ajv": "^8.17.1",
+    "typescript": "^5.9.3",
+    "vitest": "~5.0.3"
+  }
+}

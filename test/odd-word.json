@@ -1,0 +1,133 @@
+{
+	"schemaVersion": 1,
+	"actors": { "min": 3, "max": 8 },
+	"$defs": {
+		"WordPair": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["majority", "minority"],
+			"properties": {
+				"majority": { "type": "string", "maxLength": 40 },
+				"minority": { "type": "string", "maxLength": 40 }
+			}
+		},
+		"Actor": { "type": "integer", "minimum": 0, "maximum": 7 },
+		"OddWordAction": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["target"],
+			"properties": { "target": { "type": "integer", "minimum": -1, "maximum": 7 } }
+		}
+	},
+
+	"actionSchema": { "$ref": "#/$defs/OddWordAction" },
+	"initialAction": { "target": -1 },
+
+	"initFunction": {
+		"states": {
+			"start": {
+				"type": "transient",
+				"assigns": [
+					{ "path": "context.pairs", "value": "shuffle(context.pairs)" },
+					{ "path": "context.odd", "value": "random(0, size(actors) - 1)" },
+					{ "path": "context.words", "value": "actors.map(p, p == context.odd ? context.pairs[0].minority : context.pairs[0].majority)" },
+					{ "path": "context.ready", "value": "actors.map(p, false)" },
+					{ "path": "context.votes", "value": "actors.map(p, -1)" }
+				],
+				"next": [{ "target": "dealt" }]
+			},
+			"dealt": { "type": "final" }
+		}
+	},
+
+	"mainFunction": {
+		"contextSchema": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["pairs", "odd", "words", "ready", "votes", "oddCaught"],
+			"properties": {
+				"pairs": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/WordPair" } },
+				"odd": { "$ref": "#/$defs/Actor" },
+				"words": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 40 } },
+				"ready": { "type": "array", "maxItems": 8, "items": { "type": "boolean" } },
+				"votes": { "type": "array", "maxItems": 8, "items": { "type": "integer", "minimum": -2, "maximum": 7 } },
+				"oddCaught": { "type": "boolean" }
+			}
+		},
+		"initialContext": {
+			"pairs": [
+				{ "majority": "apple", "minority": "pear" },
+				{ "majority": "cat", "minority": "dog" },
+				{ "majority": "train", "minority": "bus" }
+			],
+			"odd": 0,
+			"words": [],
+			"ready": [],
+			"votes": [],
+			"oddCaught": false
+		},
+
+		"states": {
+			"start": {
+				"type": "wait",
+				"activeActors": "actors.filter(p, !context.ready[p])",
+				"assigns": [{ "path": "context.ready[actorIndex]", "value": "true" }],
+				"next": [{ "guard": "context.ready.all(r, r)", "target": "vote" }, { "target": "start" }]
+			},
+			"vote": {
+				"type": "wait",
+				"activeActors": "actors.filter(p, context.votes[p] == -1)",
+				"assigns": [{ "path": "context.votes[actorIndex]", "value": "action.target in actors && action.target != actorIndex ? action.target : -2" }],
+				"showView": "true",
+				"next": [{ "guard": "context.votes.all(v, v != -1)", "target": "reveal" }, { "target": "vote" }]
+			},
+			"reveal": {
+				"type": "final",
+				"assigns": [
+					{
+						"path": "context.oddCaught",
+						"value": "cel.bind(oddVotes, context.votes.filter(v, v == context.odd).size(), actors.all(p, p == context.odd || context.votes.filter(v, v == p).size() < oddVotes))"
+					}
+				]
+			}
+		},
+
+		"viewSchema": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["ready", "myWord", "myVote", "words", "votes", "odd", "oddCaught"],
+			"properties": {
+				"ready": { "type": "array", "maxItems": 8, "items": { "type": "boolean" } },
+				"myWord": { "type": "string", "maxLength": 40 },
+				"myVote": { "type": "integer", "minimum": -2, "maximum": 7 },
+				"words": { "type": "array", "maxItems": 8, "items": { "type": "string", "maxLength": 40 } },
+				"votes": { "type": "array", "maxItems": 8, "items": { "type": "integer", "minimum": -2, "maximum": 7 } },
+				"odd": { "type": "integer", "minimum": -1, "maximum": 7 },
+				"oddCaught": { "type": "boolean" }
+			}
+		},
+		"view": {
+			"ready": "context.ready",
+			"myWord": "actorIndex < 0 ? '' : context.words[actorIndex]",
+			"myVote": "actorIndex < 0 ? -1 : context.votes[actorIndex]",
+			"words": "state == 'reveal' ? context.words : []",
+			"votes": "state == 'reveal' ? context.votes : []",
+			"odd": "state == 'reveal' ? context.odd : -1",
+			"oddCaught": "state == 'reveal' && context.oddCaught"
+		},
+		"infoSchema": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["voting", "myWord"],
+			"properties": {
+				"voting": { "type": "boolean" },
+				"myWord": { "type": "string", "maxLength": 40 }
+			}
+		},
+		"info": {
+			"voting": "state == 'vote'",
+			"myWord": "context.words[actorIndex]"
+		},
+		"result": "actors.map(p, context.votes[p] == -2 ? -1 : (p == context.odd) != context.oddCaught ? 1 : 0)"
+	}
+}

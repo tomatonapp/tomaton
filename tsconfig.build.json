@@ -1,0 +1,15 @@
+{
+	// Builds the package to JavaScript and type declarations in dist/, for an installed package, which Node cannot run from .ts.
+	// The tests are left out, but for the helpers the entry `test` (src/test/pick_up.ts) gives the tests of other packages, which it imports.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"rewriteRelativeImportExtensions": true,
+		"declaration": true,
+		"rootDir": "src",
+		"outDir": "dist"
+	},
+	"include": ["src"],
+	"exclude": ["src/**/test"],
+	"files": ["src/test/pick_up.ts"]
+}

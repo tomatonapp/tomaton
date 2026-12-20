@@ -1,0 +1,309 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$id": "agent.schema.json",
+	"title": "Tomaton agent definition",
+	"description": "The JSON an author writes to define an agent: an actor of one tomaton that is run by the system. It is asked what to send whenever the tomaton waits and it is active. It is given the tomaton's `info` for its actor, works the action out in states of its own, and gives it in the `action` of the final state it reaches. Every string marked CEL is an expression in the Common Expression Language, checked against the tomaton it is for. `x-tomaton` at the end lists what the system provides to its expressions and the rules beyond shape.",
+	"type": "object",
+	"properties": {
+		"schemaVersion": {
+			"type": "number",
+			"enum": [
+				1
+			],
+			"description": "The version of this format the agent is written in. It must be 1, the only version there is."
+		},
+		"mainFunction": {
+			"type": "object",
+			"properties": {
+				"contextSchema": {
+					"$ref": "type.schema.json",
+					"description": "The type of the agent's own data. Must be a struct. It may refer to the types in the tomaton's `$defs`, which is how it holds a value of one of the tomaton's struct types, such as an action."
+				},
+				"initialContext": {
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"allOf": [
+							{
+								"not": {
+									"const": "__proto__"
+								}
+							}
+						]
+					},
+					"additionalProperties": {
+						"$ref": "#/$defs/Value"
+					},
+					"description": "The agent's data when the session is opened. Must match `contextSchema`. It is kept from one question to the next: each question starts from where the last one left it."
+				},
+				"states": {
+					"type": "object",
+					"patternProperties": {
+						"^[A-Za-z_][A-Za-z0-9_]*$": {
+							"$ref": "#/$defs/AgentState"
+						}
+					},
+					"additionalProperties": false,
+					"maxProperties": 500,
+					"description": "The states the agent goes through to work out its action, by name. It begins in `start` each time it is asked, which must exist, and must reach a `final` state, whose `action` gives the action. A state is `transient` or `final`; there is no `wait`."
+				}
+			},
+			"required": [
+				"contextSchema",
+				"initialContext",
+				"states"
+			],
+			"additionalProperties": false,
+			"description": "The agent's data and the states it works its action out in. An agent has no init function."
+		}
+	},
+	"required": [
+		"schemaVersion",
+		"mainFunction"
+	],
+	"additionalProperties": false,
+	"$defs": {
+		"Value": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "number"
+				},
+				{
+					"type": "boolean"
+				},
+				{
+					"type": "array",
+					"items": {
+						"$ref": "#/$defs/Value"
+					}
+				},
+				{
+					"type": "object",
+					"propertyNames": {
+						"type": "string",
+						"allOf": [
+							{
+								"not": {
+									"const": "__proto__"
+								}
+							}
+						]
+					},
+					"additionalProperties": {
+						"$ref": "#/$defs/Value"
+					}
+				}
+			],
+			"description": "A JSON value without null: a string, a number, true or false, a list of values, or an object of values."
+		},
+		"Cel": {
+			"type": "string",
+			"minLength": 1,
+			"maxLength": 2000,
+			"format": "cel",
+			"description": "A CEL expression, written as a string. Every place in a tomaton that holds an expression refers to this definition, and it carries the format name `cel` so a tool can tell those strings from ordinary text. A JSON Schema validator ignores a format it does not know; one that is given a CEL parser under the name `cel` also checks the syntax. What the expression may read and which type it must produce depend on where it is written, so that part is checked by the validator."
+		},
+		"AgentState": {
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"type": {
+							"type": "string",
+							"enum": [
+								"transient"
+							],
+							"description": "Marks the state as one that does its work and goes on without waiting."
+						},
+						"assigns": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"path": {
+										"$ref": "#/$defs/Cel",
+										"description": "Where to write, as the CEL expression that reads that place: `context.current`, `context.votes[actorIndex]`, `context.stocks[actorIndex].items`. It may only step into fields and pick items with `[...]`, starting from `context`."
+									},
+									"value": {
+										"$ref": "#/$defs/Cel",
+										"description": "CEL giving what to write. Must produce the type found at `path`. This is the one place that may call `shuffle` and `random`."
+									}
+								},
+								"required": [
+									"path",
+									"value"
+								],
+								"additionalProperties": false
+							},
+							"maxItems": 50,
+							"description": "Writes to the context, in order. Each sees the changes of the ones before it. Nothing else writes."
+						},
+						"next": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"guard": {
+										"$ref": "#/$defs/Cel",
+										"description": "CEL -> bool. The transition is taken only when true."
+									},
+									"target": {
+										"type": "string",
+										"pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+										"description": "The state to go to, in the same function."
+									}
+								},
+								"required": [
+									"target"
+								],
+								"additionalProperties": false
+							},
+							"minItems": 1,
+							"maxItems": 50,
+							"description": "Where to go, checked in order after `assigns`. The first transition whose guard is true, or that has no guard, is taken. A transient state never waits, so the last transition must have no guard."
+						}
+					},
+					"required": [
+						"type",
+						"next"
+					],
+					"additionalProperties": false,
+					"description": "A state that does its work and goes on. On entering it: `assigns`, then `next`. It never waits for actors."
+				},
+				{
+					"type": "object",
+					"properties": {
+						"type": {
+							"type": "string",
+							"enum": [
+								"final"
+							],
+							"description": "Marks the state as one where the agent has finished working out its action."
+						},
+						"assigns": {
+							"type": "array",
+							"items": {
+								"type": "object",
+								"properties": {
+									"path": {
+										"$ref": "#/$defs/Cel",
+										"description": "Where to write, as the CEL expression that reads that place: `context.current`, `context.votes[actorIndex]`, `context.stocks[actorIndex].items`. It may only step into fields and pick items with `[...]`, starting from `context`."
+									},
+									"value": {
+										"$ref": "#/$defs/Cel",
+										"description": "CEL giving what to write. Must produce the type found at `path`. This is the one place that may call `shuffle` and `random`."
+									}
+								},
+								"required": [
+									"path",
+									"value"
+								],
+								"additionalProperties": false
+							},
+							"maxItems": 50,
+							"description": "Writes to the context, in order. Each sees the changes of the ones before it. Nothing else writes."
+						},
+						"action": {
+							"$ref": "#/$defs/Cel",
+							"description": "CEL giving the action to send, of the type of the tomaton's `actionSchema`. An expression cannot build a struct, so it gives an action that is already somewhere: `initialAction` as it is, or an action the agent keeps in its context and writes field by field in its `assigns` (`context.action`)."
+						}
+					},
+					"required": [
+						"type",
+						"action"
+					],
+					"additionalProperties": false,
+					"description": "A state that ends the working out. On entering it its `assigns` run, and then its `action` gives the action to send."
+				}
+			]
+		}
+	},
+	"x-tomaton": {
+		"description": "What the system provides to the expressions of an agent, and the rules that reading one checks beyond the shape above.",
+		"variables": {
+			"info": {
+				"provides": "What the tomaton gives the agent's actor to choose its action from: the tomaton's `info`, worked out for this actor. It is all the agent knows of the session.",
+				"type": "the tomaton's `infoSchema`",
+				"writable": "no"
+			},
+			"initialAction": {
+				"provides": "The tomaton's `initialAction`: a whole action, to start the action the agent sends from.",
+				"type": "the tomaton's `actionSchema`",
+				"writable": "no"
+			},
+			"actorIndex": {
+				"provides": "The agent's index among the actors of the session.",
+				"type": "int",
+				"writable": "no"
+			},
+			"actors": {
+				"provides": "The actor indices, always [0, 1, ..., n - 1] for a session with n actors.",
+				"type": "list<int>",
+				"writable": "no"
+			},
+			"context": {
+				"provides": "The agent's own data, as it is now. It starts from `initialContext` when the session is opened, and each question starts from where the last one left it. It is not the tomaton's context, which an agent cannot read.",
+				"type": "`mainFunction.contextSchema`",
+				"writable": "only by `assigns`"
+			}
+		},
+		"builtInFunctions": {
+			"shuffle": {
+				"signatures": [
+					"shuffle(list<A>): list<A>"
+				],
+				"params": {
+					"list": "a list of any type"
+				},
+				"returns": "a list of the same type, with the same items in random order",
+				"pure": false,
+				"callableIn": "the `value` of an assign"
+			},
+			"random": {
+				"signatures": [
+					"random(int, int): int"
+				],
+				"params": {
+					"min": "int",
+					"max": "int"
+				},
+				"returns": "an int from min to max, both included. min must not be greater than max, and the range may hold at most 4294967296 numbers",
+				"pure": false,
+				"callableIn": "the `value` of an assign"
+			},
+			"sum": {
+				"signatures": [
+					"sum(list<int>): int",
+					"sum(list<double>): double"
+				],
+				"params": {
+					"list": "a list of int, or a list of double"
+				},
+				"returns": "the total of the items, of the same type as they are; 0 for an empty list",
+				"pure": true,
+				"callableIn": "any expression"
+			}
+		},
+		"rules": [
+			"Belonging: an agent is written for one tomaton and is read together with it. Its expressions are type-checked against that tomaton: `info` has the type of the tomaton's `infoSchema`, `initialAction` and the `action` of a final state have the type of the tomaton's `actionSchema`, and `contextSchema` may refer to the tomaton's `$defs` with `$ref`. An agent has no `$defs` of its own.",
+			"Being asked: an agent is asked when the tomaton waits and it is active. It is asked for the action, and the action it gives is sent to the tomaton as that actor, like a person's action. Several actions in a row are several questions, each with the info as it is by then.",
+			"What it reads: `info`, `initialAction`, `actorIndex`, `actors` and its own `context`, in every expression. `info` is the tomaton's info for its actor, what a person in its place chooses the action from; `initialAction` is the tomaton's. It cannot read the tomaton's context, its view, nor anything else a person in its place could not see. Of the tomaton, an agent reads its `info` and nothing else: everything an actor needs to choose its action is in its info, and a view is only for the animation.",
+			"Knowing the rules: an agent is taken to know the rules of its tomaton. Nothing tells it whether an action is allowed: it works that out from `info`, as a person would, so `actors.filter(p, p != actorIndex)` is everyone the agent may vote for in a tomaton where nobody votes for themselves. The tomaton takes whatever the agent sends that matches its `actionSchema`, and decides itself what an action against the rules costs.",
+			"States: an agent's states are under `mainFunction.states`, with a state named `start`, where it begins each time it is asked, and at least one `final` state. A state is `transient` or `final`, written as in a tomaton: `assigns`, then for a transient state `next`, whose last transition has no guard. There is no `wait`: an agent never waits for anyone. An agent has no init function. The limits are a tomaton's own: at most 500 states, and at most 10000 transitions taken for one question, as a tomaton may take for one action.",
+			"Memory: an agent's context is kept from one question to the next, and stored with the session. It starts from `initialContext` when the session is opened, and each question starts from the context the last one left. So an agent writes a working field before it reads it, where it wants it fresh, and copies `initialAction` into its context where it wants a fresh action to fill in.",
+			"The action: every `final` state has `action`, one expression whose value is of the tomaton's action type, which is the action the agent sends. An agent always sends an action: there is no sending nothing. An expression cannot build a struct, so `action` gives an action the agent already holds: `initialAction`, or one it keeps in its context and has written field by field (`context.action`). The action is checked against the tomaton's `actionSchema` before it is sent: one outside the limits of its type is a failure of the agent, and nothing is sent. Whether the action is one the rules allow is not checked.",
+			"Randomness: `shuffle` and `random` may be called in the `value` of an assign, as in a tomaton. They draw from a random state of the agent's own, apart from the session's: what an agent draws never changes what the tomaton will draw, and a session is still given again from its seed and its actions alone.",
+			"Size: an agent definition takes at most 1048576 bytes (1 MB), measured as JSON without whitespace in UTF-8, and `initialContext` at most 524288 bytes (512 KB). While an action is worked out the context may grow to 1048576 bytes (1 MB). Since it is kept, the context is checked when the agent reaches a final state against the limits `contextSchema` declares on its values (`maxItems`, `maxLength`, ranges) and against 524288 bytes, as a tomaton's is when the tomaton stops.",
+			"Failing: when an agent's own rules fail while it is asked (an expression fails, too many states are entered, the action does not match `actionSchema`, the context does not fit its type when it reaches a final state), nothing is sent. The failure is reported with where it is written in the agent, and ends the session: a tomaton with an agent that fails cannot go on by itself, so an agent should be run against itself before it is used.",
+			"Errors: an agent that breaks any rule here is refused when it is read, with the first rule it breaks. Types, values, writing, names and what `shuffle`, `random` and `sum` do are as in a tomaton: see `x-tomaton` in `tomaton.schema.json`."
+		],
+		"notDecidedYet": [
+			"Watching the session when it is not asked.",
+			"Looking ahead: what the tomaton would look like after an action.",
+			"How a published app says which agents it has, and how one takes part in a room."
+		]
+	}
+}

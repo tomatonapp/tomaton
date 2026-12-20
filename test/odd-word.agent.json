@@ -1,0 +1,33 @@
+{
+	"schemaVersion": 1,
+
+	"mainFunction": {
+		"contextSchema": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["targets", "action"],
+			"properties": {
+				"targets": { "type": "array", "maxItems": 8, "items": { "$ref": "#/$defs/Actor" } },
+				"action": { "$ref": "#/$defs/OddWordAction" }
+			}
+		},
+		"initialContext": { "targets": [], "action": { "target": -1 } },
+
+		"states": {
+			"start": {
+				"type": "transient",
+				"assigns": [{ "path": "context.action", "value": "initialAction" }],
+				"next": [{ "guard": "info.voting", "target": "chooseTarget" }, { "target": "done" }]
+			},
+			"chooseTarget": {
+				"type": "transient",
+				"assigns": [
+					{ "path": "context.targets", "value": "shuffle(actors.filter(p, p != actorIndex))" },
+					{ "path": "context.action.target", "value": "size(context.targets) == 0 ? -1 : context.targets[0]" }
+				],
+				"next": [{ "target": "done" }]
+			},
+			"done": { "type": "final", "action": "context.action" }
+		}
+	}
+}
