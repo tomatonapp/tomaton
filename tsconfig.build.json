@@ -1,0 +1,14 @@
+{
+	// Builds the package to JavaScript and type declarations in dist/, for an installed package, which Node cannot run from .ts.
+	// The tests are left out.
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"noEmit": false,
+		"rewriteRelativeImportExtensions": true,
+		"declaration": true,
+		"rootDir": "src",
+		"outDir": "dist"
+	},
+	"include": ["src"],
+	"exclude": ["src/**/test"]
+}
